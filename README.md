@@ -297,11 +297,11 @@ a3bench/
 
 ```bibtex
 @inproceedings{
-baker2026abench,
-title={A\${\textasciicircum}3\$Bench: Compositional Reasoning over Aggressive Interactions in Videos},
-author={Austin C Baker and Raiyaan Abdullah and Daniel Zeev Yoffe and Shruti Vyas and Yogesh S Rawat},
-booktitle={The Fortieth Annual Conference on Neural Information Processing Systems Evaluations and Datasets Track},
-year={2026},
-url={https://openreview.net/forum?id=iWKda5S9fT}
+  baker2026abench,
+  title={A\${\textasciicircum}3\$Bench: Compositional Reasoning over Aggressive Interactions in Videos},
+  author={Austin C Baker and Raiyaan Abdullah and Daniel Zeev Yoffe and Shruti Vyas and Yogesh S Rawat},
+  booktitle={The Fortieth Annual Conference on Neural Information Processing Systems Evaluations and Datasets Track},
+  year={2026},
+  url={https://openreview.net/forum?id=iWKda5S9fT}
 }
 ```
