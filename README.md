@@ -1,6 +1,19 @@
-# Video Aggression Understanding - VLM Evaluation Pipeline
+# A³Bench: Compositional Reasoning over Aggressive Interactions in Videos
 
-Evaluate Vision-Language Models on their ability to understand aggressive behavior in videos. The pipeline generates multiple-choice questions from annotated videos and benchmarks models on 6 question types across ~2,700 videos.
+[![Paper](https://img.shields.io/badge/arXiv-2611.24762-b31b1b.svg)](https://arxiv.org/abs/2611.24762v1)
+[![Dataset](https://img.shields.io/badge/%F0%9F%A4%97%20Dataset-A3Bench-yellow)](https://huggingface.co/datasets/A3Bench/aggressive-behavior-videos)
+[![Project Page](https://img.shields.io/badge/Project-Page-blue)](https://a3bench.github.io/a3bench/)
+
+Official code and dataset for **A³Bench: Compositional Reasoning over Aggressive Interactions in Videos**.
+
+**Authors:** Austin C Baker\*, Raiyaan Abdullah\*, Daniel Zeev Yoffe, Shruti Vyas, and Yogesh S Rawat<br>
+\* Joint first authors
+
+🎉 September 24, 2026: Our work was accepted to the NeurIPS 2026 Evaluations and Datasets Track.
+
+## Overview
+
+Multimodal large language models can often recognize coarse aggression, but they struggle to determine who initiated an action, who received it, and how visible participants are related. We introduce **A³Bench**, a benchmark containing **2,683 video clips** and **15,004 diagnostic VQA pairs** for evaluating aggressive action and participant-role association. Questions span Basic, Compound, and Detailed reasoning, and our evaluation covers 17 model configurations. We also introduce role-graph prompting, a structured formulation that links persons, interactions, directions, roles, and aggressive actions.
 
 ## Quick Start
 
@@ -21,7 +34,7 @@ python generate_questions_local.py annotations.json -o generated_questions.json
 prompt_generator/
   generator.py              # Question generation logic
   answer_bank.py            # Distractor answer pool builder
-  templates.py              # 17 question type templates
+  templates.py              # 20 question type templates
   generate_questions.py     # Module for pre-generating questions
   evaluation/
     run_evaluation.py        # Single-process evaluation CLI
@@ -57,7 +70,7 @@ Options:
 - `-d NUM` - Number of distractor answers per question (default: 7, giving 8 total options)
 - `-o PATH` - Output file path
 
-This produces 6 questions per video (16,164 total for the full dataset).
+The current generator selects up to 9 questions per eligible video across its configured categories; the exact total depends on annotation validity. The released paper benchmark contains 15,004 diagnostic VQA pairs.
 
 ### Step 2: Run Model Evaluation
 
@@ -110,63 +123,47 @@ Results are saved to `results_<model_name>/`:
 - `checkpoints/` - Per-GPU checkpoint files (for resume support)
 - `logs/` - Per-GPU stdout/stderr logs
 
-## Available Models
+## Models Evaluated in the Paper
 
-Use shortcuts or full HuggingFace paths with `--model`.
+The paper evaluates 17 configurations. CLI shortcuts are shown only when they are currently defined in `prompt_generator/evaluation/model_loader/registry.py`; other configurations require their full model path, prompting mode, or external API implementation.
 
-### Small (2-3B)
-| Shortcut | Model |
+| Model configuration | Repository shortcut |
 |---|---|
-| `qwen-3b` | Qwen/Qwen2.5-VL-3B-Instruct |
-| `internvl-2b` | OpenGVLab/InternVL3-2B |
-| `ovis-2b` | AIDC-AI/Ovis2.5-2B |
-| `kimi-3b` | moonshotai/Kimi-VL-A3B-Instruct |
-| `kimi-3b-thinking` | moonshotai/Kimi-VL-A3B-Thinking |
-
-### Medium (7-9B)
-| Shortcut | Model |
-|---|---|
-| `qwen-7b` | Qwen/Qwen2.5-VL-7B-Instruct |
-| `internvl-8b` | OpenGVLab/InternVL3-8B |
-| `internvl2.5-8b` | OpenGVLab/InternVL2_5-8B |
-| `ovis-9b` | AIDC-AI/Ovis2.5-9B |
-| `ovis2-8b` | AIDC-AI/Ovis2-8B |
-| `nvila-8b` | nvidia/NVILA-8B |
-| `llava-video-7b` | lmms-lab/LLaVA-Video-7B-Qwen2 |
-| `videollama-7b` | DAMO-NLP-SG/VideoLLaMA3-7B |
-| `videochat-7b` | OpenGVLab/VideoChat-Flash-Qwen2_5-7B_InternVideo2-1B |
-| `oryx-7b` | THUdyh/Oryx-7B |
-| `valley-7b` | bytedance-research/Valley-Eagle-7B |
-| `video-r1-7b` | Video-R1/Video-R1-7B |
-| `lumian-7b` | prithivMLmods/Lumian-VLR-7B-Thinking |
-| `hunyuan-7b` | TencentARC/ARC-Hunyuan-Video-7B |
-| `internvideo-8b` | OpenGVLab/InternVideo2_5_Chat_8B |
-
-### Large (11-15B)
-| Shortcut | Model |
-|---|---|
-| `llama-11b` | meta-llama/Llama-3.2-11B-Vision |
-| `nvila-15b` | nvidia/NVILA-15B |
-
-### Extra Large (72-90B, multi-GPU required)
-| Shortcut | Model |
-|---|---|
-| `qwen-72b` | Qwen/Qwen2.5-VL-72B-Instruct |
-| `internvl-78b` | OpenGVLab/InternVL3-78B |
-| `llama-90b` | meta-llama/Llama-3.2-90B-Vision |
+| ViCLIP | - |
+| X-CLIP | - |
+| gemma-4-26B-A4B-it | - |
+| InternVideo2.5-8B | `internvideo-8b` |
+| InternVL2.5-8B | `internvl2.5-8b` |
+| InternVL3-9B | - |
+| InternVL3.5-8B | - |
+| LLaVA-Video-7B-Qwen2 | `llava-video-7b` |
+| Ovis2.5-9B | `ovis-9b` |
+| Qwen2.5-VL-7B-Instruct | `qwen-7b` |
+| Qwen3-VL-8B-Instruct | - |
+| VideoLLaMA3-7B | `videollama-7b` |
+| Qwen2.5-VL-72B-Instruct | - |
+| GPT-5.1 | - |
+| Qwen3-VL-8B-Thinking | - |
+| InternVL3.5-8B CoT prompt | - |
+| InternVL3.5-8B DoT prompt | - |
 
 ## Question Types
 
-Each video generates 6 questions:
+The paper benchmark organizes nine diagnostic question subcategories into three reasoning tiers:
 
-| Type | What It Tests |
-|---|---|
-| Aggressor Identification | Who is performing the aggressive action? |
-| Victim Recognition | Who is the target/victim? |
-| Compound Aggressor-Victim | Identify both aggressor and victim together |
-| Compound Aggressor-Action-Victim | Who did what to whom? |
-| Compound Action-Victims | What action occurred and how many victims? |
-| Interaction Summary | Which summary describes the full interaction? |
+| Tier | Question subcategory | What it tests |
+|---|---|---|
+| Basic | Primary Action | Identify the aggressive action. |
+| Basic | Role Identification | Assign a visible person the aggressor, victim, or bystander role. |
+| Basic | Aggressor Identification | Identify who performs the aggressive action. |
+| Basic | Victim Recognition | Identify who receives the aggressive action. |
+| Compound | Action + Aggressors | Bind the action to the correct aggressor. |
+| Compound | Action + Victims | Bind the action to the correct victim. |
+| Compound | Aggressor + Victim | Identify both sides of the interaction. |
+| Detailed | Aggressor + Action + Victim | Recover the complete who-did-what-to-whom structure. |
+| Detailed | Sequence Verification | Select the complete structured event description. |
+
+The generator also contains secondary templates used for additional analyses.
 
 ## Configuration
 
@@ -209,3 +206,16 @@ Each entry in `annotations.json`:
 - SLURM cluster (for batch submission; optional for direct Python usage)
 - `pip install -r requirements.txt`
 - Flash Attention 2 (optional but recommended): `pip install flash-attn --no-build-isolation`
+
+## Citation
+
+```bibtex
+@inproceedings{
+baker2026abench,
+title={A\${\textasciicircum}3\$Bench: Compositional Reasoning over Aggressive Interactions in Videos},
+author={Austin C Baker and Raiyaan Abdullah and Daniel Zeev Yoffe and Shruti Vyas and Yogesh S Rawat},
+booktitle={The Fortieth Annual Conference on Neural Information Processing Systems Evaluations and Datasets Track},
+year={2026},
+url={https://openreview.net/forum?id=iWKda5S9fT}
+}
+```
