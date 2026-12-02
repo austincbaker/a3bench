@@ -1,9 +1,4 @@
 {
-  "bodyslam": {
-    "no_group": [
-      "bodyslam_facebook_001.mp4"
-    ]
-  },
   "chase": {
     "chase_1": [
       "chase_1_trim_0.mp4",
@@ -597,11 +592,6 @@
       "hit_with_an_object_ucf_crime_010.mp4",
       "hit_with_an_object_ucf_crime_011.mp4",
       "hit_with_an_object_ucf_crime_12.mp4"
-    ]
-  },
-  "indecent_gesture": {
-    "indecent__gesture_2": [
-      "indecent__gesture_2_trim_0.mp4"
     ]
   },
   "kick": {
@@ -3472,14 +3462,6 @@
     ],
     "pindown_x_001": [
       "pindown_x_001.mp4"
-    ]
-  },
-  "tackle": {
-    "tackle_1": [
-      "tackle_1_trim_2.mp4"
-    ],
-    "tackle_2": [
-      "tackle_2_trim_1.mp4"
     ]
   }
 }

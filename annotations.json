@@ -20979,16 +20979,6 @@
     "comments": ""
   },
   {
-    "file_name": "indecent__gesture_2_trim_0.mp4",
-    "action": "indecent gesture",
-    "aggressor": "person in blue shirt and black pants",
-    "victim": "person in hat and white shirt with a chain",
-    "environment": "car",
-    "bystanders": "",
-    "outcome": "",
-    "comments": ""
-  },
-  {
     "file_name": "pindown_1_trim_0.mp4",
     "action": "pinned down on the ground",
     "aggressor": "person in white shirt",
@@ -21117,26 +21107,6 @@
     "bystanders": "",
     "outcome": "wig gets snatched off of the victims head",
     "comments": ""
-  },
-  {
-    "file_name": "tackle_1_trim_2.mp4",
-    "action": "tackle",
-    "aggressor": "person in the white shirt and khaki pants",
-    "victim": "person in the green shirt and grey pants",
-    "environment": "classroom",
-    "bystanders": "",
-    "outcome": "",
-    "comments": ""
-  },
-  {
-    "file_name": "tackle_2_trim_1.mp4",
-    "action": "tackle",
-    "aggressor": "person in blue shirt and light blue pants",
-    "victim": "person in red shirt and black pants",
-    "environment": "school bathroom",
-    "bystanders": "",
-    "outcome": "",
-    "comments": "the victim instigated the fight but then became the victim"
   },
   {
     "file_name": "choke_chatgpt_001.mp4",
@@ -21911,14 +21881,6 @@
     "victim": "Person in blue shirt",
     "environment": "Classroom",
     "bystanders": "Person in red jacket"
-  },
-  {
-    "file_name": "bodyslam_facebook_001.mp4",
-    "action": "bodyslam",
-    "aggressor": "person with red shirt and red pants",
-    "victim": "person with black t-shirt, black pants",
-    "environment": "parking lot",
-    "bystanders": ""
   },
   {
     "file_name": "shove_youtube_340.mp4",

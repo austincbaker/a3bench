@@ -11,121 +11,117 @@ Official code and dataset for **A³Bench: Compositional Reasoning over Aggressiv
 
 🎉 September 24, 2026: Our work was accepted to the NeurIPS 2026 Evaluations and Datasets Track.
 
-## Overview
+A³Bench evaluates whether multimodal models can identify aggressive actions, distinguish aggressors from victims and bystanders, and bind the correct action to the correct participants.
 
-Multimodal large language models can often recognize coarse aggression, but they struggle to determine who initiated an action, who received it, and how visible participants are related. We introduce **A³Bench**, a benchmark containing **2,683 video clips** and **15,004 diagnostic VQA pairs** for evaluating aggressive action and participant-role association. Questions span Basic, Compound, and Detailed reasoning, and our evaluation covers 17 model configurations. We also introduce role-graph prompting, a structured formulation that links persons, interactions, directions, roles, and aggressive actions.
+## 1. Annotations
 
-## Quick Start
+[`annotations.json`](annotations.json) is the source annotation file for the paper benchmark. It contains **2,683 video clips** covering **17 aggressive actions plus the non-aggressive `none` control**.
+
+Each entry describes the clip and its participant roles:
+
+```json
+{
+  "file_name": "punch_chatgpt_025.mp4",
+  "action": "punch",
+  "aggressor": "person in a dark jacket",
+  "victim": "person in a dark blue long-sleeve shirt",
+  "environment": "outdoor parking lot",
+  "bystanders": ["person in white shirt"]
+}
+```
+
+[`dataset.json`](dataset.json) groups clips by source video so related clips can remain in the same train/test partition when preparing fine-tuning data.
+
+The video files are not stored in this Git repository. Place them in `videos/`, or pass another video directory to the evaluation commands.
+
+## 2. Question Generation
+
+[`generate_questions_local.py`](generate_questions_local.py) converts the annotations into multiple-choice questions without loading a model or GPU.
+
+Install the benchmark dependencies and generate a fresh question file:
 
 ```bash
-# 1. Install dependencies
 pip install -r requirements.txt
 
-# 2. Pre-generate questions (one-time, no GPU needed)
-python generate_questions_local.py annotations.json -o generated_questions.json
-
-# 3. Run evaluation
-./eval_model.sh --file generated_questions.json --model qwen-7b
+python generate_questions_local.py annotations.json \
+  --output generated_questions.json \
+  --num-distractors 7 \
+  --hardness-profile frequency_inverted
 ```
 
-## Project Structure
+A ready-to-use [`generated_questions.json`](generated_questions.json) is also included in this checkout. It contains:
 
-```
-prompt_generator/
-  generator.py              # Question generation logic
-  answer_bank.py            # Distractor answer pool builder
-  templates.py              # 20 question type templates
-  generate_questions.py     # Module for pre-generating questions
-  evaluation/
-    run_evaluation.py        # Single-process evaluation CLI
-    parallel_runner.py       # Multi-GPU subprocess orchestrator
-    gpu_worker.py            # Per-GPU worker process
-    evaluator.py             # Core evaluation logic
-    video_processor.py       # Frame extraction (OpenCV/Decord)
-    model_loader/
-      registry.py            # Model shortcut registry
-      base.py                # BaseVLMLoader interface
-      ovis.py, qwen_vl.py, internvl.py, ...  # Per-family loaders
+- **15,004 primary questions** used for the paper benchmark.
+- **3,744 secondary questions** for counting and action-location analysis.
+- **18,748 questions total**.
 
-eval_model.sh               # Main entry point for running evaluations
-all_model_multi_gpu.sbatch   # SLURM batch script (called by eval_model.sh)
-monitor_job.sh               # Real-time job monitoring
-generate_questions_local.py  # Standalone question generation script
-annotations.json             # Video annotations (aggressor, victim, action, etc.)
-generated_questions.json     # Pre-generated questions (output of step 2)
-videos/                      # Video files directory
-```
-
-## Evaluation Workflow
-
-### Step 1: Generate Questions
-
-Pre-generate questions once, then reuse across all models. This ensures every model answers the exact same questions for fair comparison.
+You can use this file directly for evaluation, or generate additional variants with different distractor profiles, random seeds, or samples:
 
 ```bash
-python generate_questions_local.py annotations.json -o generated_questions.json
+# Quick prototype on 20 videos
+python generate_questions_local.py annotations.json \
+  --output questions_sample.json \
+  --sample 20 \
+  --seed 42
+
+# Generate an easier distractor set
+python generate_questions_local.py annotations.json \
+  --output questions_easy.json \
+  --hardness-profile easy
+
+# Split a large output into three independently evaluable files
+python generate_questions_local.py annotations.json \
+  --output questions.json \
+  --split 3
 ```
 
-Options:
-- `-d NUM` - Number of distractor answers per question (default: 7, giving 8 total options)
-- `-o PATH` - Output file path
+Question generation is implemented in [`prompt_generator/`](prompt_generator/):
 
-The current generator selects up to 9 questions per eligible video across its configured categories; the exact total depends on annotation validity. The released paper benchmark contains 15,004 diagnostic VQA pairs.
+- `templates.py`: question types and answer construction.
+- `distribution.py`: per-video category allocation.
+- `answer_bank.py`: reusable action, participant, and environment pools.
+- `mutations.py`: role reversals, wrong actions, wrong participants, and other targeted distractors.
+- `hardness.py`: easy, balanced, hard, custom, and frequency-inverted recipes.
+- `frequency_inverted.py`: frequency-saturated detailed-question construction.
 
-### Step 2: Run Model Evaluation
+The nine primary paper subcategories are organized into three tiers:
 
-**Using eval_model.sh (recommended):**
+| Tier | Question subcategories |
+|---|---|
+| Basic | Primary Action, Role Identification, Aggressor Identification, Victim Recognition |
+| Compound | Action + Aggressors, Action + Victims, Aggressor + Victim |
+| Detailed | Aggressor + Action + Victim, Sequence Verification |
+
+## 3. Evaluation
+
+The evaluation stack is under [`prompt_generator/evaluation/`](prompt_generator/evaluation/). It provides video frame extraction, model-family loaders, checkpointing, single-GPU evaluation, and multi-GPU evaluation.
+
+### Single GPU
 
 ```bash
-# Evaluate a single model with pre-generated questions
-./eval_model.sh --file generated_questions.json --model qwen-7b
-
-# Without pre-generated questions (generates on-the-fly)
-./eval_model.sh --model ovis-9b
+python -m prompt_generator.evaluation.run_evaluation \
+  annotations.json videos/ \
+  --model-path qwen-7b \
+  --questions-json generated_questions.json \
+  --output-dir results/qwen-7b
 ```
 
-The script submits a SLURM job and automatically starts monitoring it.
-
-**Direct sbatch submission:**
-
-```bash
-# With questions file
-sbatch --export=MODEL=qwen-7b,QUESTIONS_FILE=generated_questions.json all_model_multi_gpu.sbatch
-
-# Without questions file
-sbatch --export=MODEL=internvl2.5-8b all_model_multi_gpu.sbatch
-```
-
-**Direct Python (no SLURM):**
+### Multiple GPUs
 
 ```bash
 python -m prompt_generator.evaluation.parallel_runner \
-    annotations.json videos/ \
-    -m qwen-7b \
-    -g 4 \
-    --questions-file generated_questions.json
+  annotations.json videos/ \
+  --model-path qwen-7b \
+  --questions-file generated_questions.json \
+  --num-gpus 4 \
+  --output-dir results/qwen-7b
 ```
 
-### Step 3: Monitor Jobs
+Evaluation checkpoints can be resumed. Add `--no-resume` to start over.
 
-Jobs are monitored automatically when using `eval_model.sh`. To monitor manually:
+### Paper models
 
-```bash
-./monitor_job.sh <SLURM_JOB_ID>
-```
-
-Checks job status every 60 seconds, tails output/error logs, and reports the final state.
-
-### Step 4: Review Results
-
-Results are saved to `results_<model_name>/`:
-- `evaluation_<timestamp>.json` - Full results with per-question accuracy
-- `checkpoints/` - Per-GPU checkpoint files (for resume support)
-- `logs/` - Per-GPU stdout/stderr logs
-
-## Models Evaluated in the Paper
-
-The paper evaluates 17 configurations. CLI shortcuts are shown only when they are currently defined in `prompt_generator/evaluation/model_loader/registry.py`; other configurations require their full model path, prompting mode, or external API implementation.
+The paper evaluates 17 configurations. Shortcuts are shown only when they are currently registered in [`registry.py`](prompt_generator/evaluation/model_loader/registry.py).
 
 | Model configuration | Repository shortcut |
 |---|---|
@@ -147,65 +143,155 @@ The paper evaluates 17 configurations. CLI shortcuts are shown only when they ar
 | InternVL3.5-8B CoT prompt | - |
 | InternVL3.5-8B DoT prompt | - |
 
-## Question Types
+Models without a shortcut require a full model path, a prompting variant, or an external API implementation.
 
-The paper benchmark organizes nine diagnostic question subcategories into three reasoning tiers:
+<!-- TRAINING_PIPELINE_START
 
-| Tier | Question subcategory | What it tests |
-|---|---|---|
-| Basic | Primary Action | Identify the aggressive action. |
-| Basic | Role Identification | Assign a visible person the aggressor, victim, or bystander role. |
-| Basic | Aggressor Identification | Identify who performs the aggressive action. |
-| Basic | Victim Recognition | Identify who receives the aggressive action. |
-| Compound | Action + Aggressors | Bind the action to the correct aggressor. |
-| Compound | Action + Victims | Bind the action to the correct victim. |
-| Compound | Aggressor + Victim | Identify both sides of the interaction. |
-| Detailed | Aggressor + Action + Victim | Recover the complete who-did-what-to-whom structure. |
-| Detailed | Sequence Verification | Select the complete structured event description. |
+## 4. Training Pipeline
 
-The generator also contains secondary templates used for additional analyses.
+[`train_model/`](train_model/) contains an experimental InternVL2.5-8B adaptation pipeline:
 
-## Configuration
-
-The SLURM script (`all_model_multi_gpu.sbatch`) has these defaults that can be edited directly:
-
-| Parameter | Default | Description |
-|---|---|---|
-| `NUM_GPUS` | 4 | Number of GPUs for parallel evaluation |
-| `NUM_FRAMES` | 8 | Video frames extracted per clip |
-| `STAGGER_DELAY` | 30 | Seconds between GPU worker starts |
-| `--thinking-budget` | 512 | Token budget for model reasoning |
-| `--max-new-tokens` | 1024 | Max generation length |
-
-## Checkpoint & Resume
-
-Jobs automatically checkpoint after each video. If a job is interrupted (timeout, preemption), resubmitting the same command resumes from where it left off. Checkpoints are stored per-GPU in `results_<model>/checkpoints/`.
-
-To start fresh and ignore existing checkpoints, add `--no-resume` to the Python command or clear the checkpoint directory.
-
-## Annotations Format
-
-Each entry in `annotations.json`:
-
-```json
-{
-  "file_name": "punch_chatgpt_025.mp4",
-  "action": "punch",
-  "aggressor": "person in a dark jacket",
-  "victim": "person in a dark blue long-sleeve shirt",
-  "environment": "outdoor parking lot",
-  "bystanders": ["person in white shirt"]
-}
+```text
+annotations + generated questions
+              |
+              v
+        format SFT splits
+              |
+              v
+     SFT LoRA baseline
+              |
+              v
+    generate CoT/DoT chains
+              |
+              v
+       CoT-SFT adapter
+              |
+              v
+   preference-pair extraction
+              |
+              v
+          DPO adapter
+              |
+              v
+       stage evaluation
 ```
 
-## Requirements
+Install the additional training dependencies:
 
-- Python 3.10+
-- PyTorch 2.0+
-- CUDA-capable GPU (H100 recommended)
-- SLURM cluster (for batch submission; optional for direct Python usage)
-- `pip install -r requirements.txt`
-- Flash Attention 2 (optional but recommended): `pip install flash-attn --no-build-isolation`
+```bash
+pip install -r train_model/requirements.txt
+```
+
+The primary commands are:
+
+```bash
+# Rebuild and format training data
+python -m train_model.sft.regenerate_benchmark
+python -m train_model.sft.format_data --force
+
+# Cache video frames and train the SFT adapter
+python -m train_model.common.frame_cache --config train_model/configs/base.yaml
+python -m train_model.sft.train --config train_model/configs/sft.yaml
+
+# Generate reasoning chains and continue CoT-SFT
+python -m train_model.cot.generate_chains
+python -m train_model.cot.train --config train_model/configs/cot.yaml
+
+# Build preference pairs, train DPO, and compare stages
+python -m train_model.dpo.extract_pairs
+python -m train_model.dpo.train --config train_model/configs/dpo.yaml
+python -m train_model.eval.run_evaluation --config train_model/configs/eval.yaml
+```
+
+### Exact CoT reasoning prompt
+
+The default generator in [`train_model/cot/generate_chains.py`](train_model/cot/generate_chains.py) uses InternVL2.5-8B as a local teacher. Eligible question types receive a two-stage prompt.
+
+Stage 1 asks the teacher to produce a visual five-step chain:
+
+```text
+You are analyzing a video of an aggressive interaction. Generate a step-by-step reasoning chain to answer the question based purely on the visual evidence.
+
+Question: {question}
+Options:
+A) {option_a}
+B) {option_b}
+...
+
+Provide your reasoning in the following format:
+1. Identify key people and their roles in the video based on what you see
+2. Describe the actions taking place
+3. Note any relevant environmental details
+4. Determine the answer step-by-step
+5. Final answer: give the single option letter (A, B, C, ...) followed by a period.
+
+Keep each step concise and grounded strictly in the visual evidence.
+```
+
+Stage 2 supplies the annotation and correct option to refine that chain:
+
+```text
+You are an expert video analyst refining a reasoning chain.
+
+Original visual reasoning:
+{stage1_chain}
+
+Ground Truth Annotation:
+{video_context}
+
+Question: {question}
+Options:
+A) {option_a}
+B) {option_b}
+...
+Correct Answer: {correct_letter}) {correct_answer}
+
+Please review your original visual reasoning. Update it so that it leads logically to the correct answer, but maintain your original visual descriptions of the people and environment where accurate. Do not simply copy the ground truth text; integrate the ground truth facts naturally into your visual step-by-step format. The final step MUST conclude with the single option letter that matches the correct answer, e.g. "Final answer: {correct_letter}."
+
+Provide the final corrected reasoning chain in the same 5-step format.
+```
+
+Chains are accepted only if they are at least 50 characters long and their final detected option letter matches `correct_index`. Failed or rejected chains remain direct-answer examples.
+
+The optional [`generate_chains_dot.py`](train_model/cot/generate_chains_dot.py) implements the Dream-of-Thoughts variant used in the paper. It generates and selects multiple candidates through:
+
+1. Scene description.
+2. Aggressor/victim/bystander assignment.
+3. Composed five-step reasoning.
+4. Ground-truth refinement using the same Stage 2 prompt above.
+
+The intended CoT-SFT assistant target is:
+
+```text
+Reasoning:
+{reasoning_chain}
+
+Answer: {correct_letter}) {correct_answer}
+```
+
+> **Current wiring note:** the chain generators save accepted chains as `reasoning_chain`, while `VideoSFTDataset` currently reads `reasoning`. Until those fields are aligned, `train_model/cot/train.py` will not include the generated chain in its assistant target. The DPO extraction stage does explicitly read `reasoning_chain`.
+
+TRAINING_PIPELINE_END -->
+
+## Repository Layout
+
+```text
+a3bench/
+├── annotations.json
+├── dataset.json
+├── generated_questions.json
+├── generate_questions_local.py
+├── prompt_generator/
+│   ├── question generation and distractors
+│   └── evaluation and model loaders
+└── train_model/
+    ├── configs/
+    ├── common/
+    ├── sft/
+    ├── cot/
+    ├── dpo/
+    └── eval/
+```
 
 ## Citation
 

@@ -14,7 +14,7 @@ Fine-tune InternVL2.5-8B on the benchmark questions using LoRA (Low-Rank Adaptat
 
 ### 1. Regenerate Benchmark
 ```bash
-python train_model/sft/regenerate_benchmark.py
+python -m train_model.sft.regenerate_benchmark
 ```
 
 **Input:** `annotations.json` (existing)
@@ -29,15 +29,15 @@ python train_model/sft/regenerate_benchmark.py
 
 ### 2. Format SFT Data
 ```bash
-python train_model/sft/format_data.py
+python -m train_model.sft.format_data
 ```
 
 **Input:** `train_model/data/generated_questions.json`, `annotations.json`
 
 **Outputs:**
-- `train_model/data/sft_train.json` (80%)
-- `train_model/data/sft_val.json` (10%)
-- `train_model/data/sft_test.json` (10%)
+- `train_model/data/sft_train.json` (20%)
+- `train_model/data/sft_val.json` (0% by default)
+- `train_model/data/sft_test.json` (80%)
 
 **Format:** Each example contains:
 ```json
@@ -59,33 +59,25 @@ python train_model/sft/format_data.py
 
 ### 3. Train SFT Model
 ```bash
-python train_model/sft/train.py \
-  --train-data train_model/data/sft_train.json \
-  --val-data train_model/data/sft_val.json \
-  --output-dir train_model/models/sft \
-  --epochs 3 \
-  --batch-size 4 \
-  --lr 5e-4
+python -m train_model.sft.train --config train_model/configs/sft.yaml
 ```
 
 **Model:** InternVL2.5-8B + LoRA (rank 8)
 
 **Training Config:**
 - LoRA rank: 8, alpha: 16, dropout: 0.05
-- Target modules: `q_proj`, `v_proj` (attention projections)
-- Learning rate: 5e-4, warmup: 500 steps
-- Batch size: 4 per GPU, gradient accumulation: 2
-- Evaluation every 500 steps, save every 500 steps
-- Early stopping on validation loss
+- Target modules: InternLM2 attention/MLP layers and the vision-text projector
+- Learning rate: 2e-4, warmup: 200 steps
+- Batch size: 1 per GPU, gradient accumulation: 8
+- Two epochs; save every 500 steps
+- No-validation mode under the default 20/0/80 split
 
 **Output:** `train_model/models/sft/` (best checkpoint + training logs)
 
 ### 4. Evaluate
 ```bash
-python plan2_sft/evaluate_sft.py \
-  --model train_model/models/sft \
-  --test-data train_model/data/sft_test.json \
-  --output train_model/eval/sft_baseline_results.json
+python -m train_model.eval.run_evaluation \
+  --config train_model/configs/eval.yaml
 ```
 
 **Metrics:**
@@ -93,27 +85,29 @@ python plan2_sft/evaluate_sft.py \
 - Per-question-type breakdown
 - Trick vs non-trick performance
 
-## Running the Full Pipeline
+## Running the Current Pipeline
 
 ```bash
-chmod +x plan2_sft/run_phase1.sh
-./plan2_sft/run_phase1.sh
+python -m train_model.sft.regenerate_benchmark
+python -m train_model.sft.format_data --force
+python -m train_model.common.frame_cache --config train_model/configs/base.yaml
+python -m train_model.sft.train --config train_model/configs/sft.yaml
 ```
 
-This runs all 4 steps in sequence.
+Run these commands in sequence from the repository root.
 
 ## Outputs
 
 After Phase 1:
 - **Checkpoint:** `train_model/models/sft` (best model + LoRA weights)
-- **Evaluation:** `train_model/eval/sft_baseline_results.json` (accuracy breakdown)
+- **Evaluation:** `train_model/eval/results.json` plus detailed per-question output
 - **Training data:** `train_model/data/sft_{train,val,test}.json` (reused in Phases 2-3)
 
 ## Next Steps (Phase 2)
 
 Phase 2 will:
-1. Generate CoT reasoning chains via GPT-4o for compound/complex questions
+1. Generate CoT reasoning chains with the local InternVL2.5-8B teacher for eligible questions
 2. Augment training data with reasoning chains
 3. Fine-tune Phase 1 checkpoint on mixed data (CoT for compounds, direct for simple)
 
-See `plan2_cot/README.md` for Phase 2 details.
+See the root `README.md` and `train_model/cot/` for the current CoT and DoT pipelines.
