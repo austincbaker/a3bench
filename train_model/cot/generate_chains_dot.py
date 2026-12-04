@@ -538,6 +538,7 @@ def generate_cot_data(
 
 
 if __name__ == "__main__":
+    print()
     parser = argparse.ArgumentParser(
         description="Generate CoT chains using Dream of Thoughts (DoT)")
     parser.add_argument("--train-data", default="train_model/data/sft_train.json")
