@@ -1,6 +1,6 @@
 # A³Bench: Compositional Reasoning over Aggressive Interactions in Videos
 
-[![Paper](https://img.shields.io/badge/arXiv-2611.24762-b31b1b.svg)](https://arxiv.org/abs/2611.24762v1)
+[![Paper](https://img.shields.io/badge/arXiv-2611.24762-b31b1b.svg)](https://arxiv.org/abs/2611.24762)
 [![Dataset](https://img.shields.io/badge/%F0%9F%A4%97%20Dataset-A3Bench-yellow)](https://huggingface.co/datasets/A3Bench/aggressive-behavior-videos)
 [![Project Page](https://img.shields.io/badge/Project-Page-blue)](https://a3bench.github.io/a3bench/)
 
